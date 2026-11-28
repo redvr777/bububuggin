@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mountain Ranges</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: #0d1b2a; overflow: hidden; }
+  body { font-family: Georgia, "Times New Roman", serif; color: #fff; }
+
+  /* Fallback drawn mountains, visible only if the online photo fails to load */
+  #fallback {
+    position: fixed; inset: 0;
+    background: linear-gradient(#1b2b4a 0%, #e98a5b 70%, #f6c177 100%);
+  }
+  #fallback svg { position: absolute; bottom: 0; width: 100%; height: 70%; }
+
+  #photo {
+    position: fixed; inset: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+  }
+
+  .shade {
+    position: fixed; inset: 0;
+    background: linear-gradient(to top, rgba(0,0,0,.65), rgba(0,0,0,0) 55%);
+  }
+
+  .caption {
+    position: fixed; left: 6vw; bottom: 8vh;
+    max-width: 90vw;
+  }
+  .caption h1 { margin: 0 0 6px; font-size: clamp(2rem, 6vw, 4.5rem); font-weight: 400; letter-spacing: .5px; }
+  .caption p { margin: 0; font-size: clamp(1rem, 2vw, 1.3rem); opacity: .85; }
+
+  #enter {
+    margin-top: 22px;
+    padding: 12px 26px;
+    font: inherit;
+    font-size: 1.1rem;
+    color: #fff;
+    background: rgba(255,255,255,.14);
+    border: 1.5px solid rgba(255,255,255,.8);
+    border-radius: 999px;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+  }
+  #enter:hover { background: rgba(255,255,255,.28); }
+  #enter:focus-visible { outline: 3px solid #f6c177; outline-offset: 3px; }
+  #enter[hidden] { display: none; }
+
+  /* The video player: present on the page so it plays, but invisible */
+  #yt-wrap {
+    position: fixed; left: 0; top: 0;
+    width: 1px; height: 1px;
+    opacity: 0.01;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: -1;
+  }
+</style>
+</head>
+<body>
+
+<div id="fallback" aria-hidden="true">
+  <svg viewBox="0 0 1200 500" preserveAspectRatio="none">
+    <polygon points="0,500 0,300 140,170 260,280 400,110 560,300 700,160 860,310 1000,190 1200,320 1200,500" fill="#3b2f5a"/>
+    <polygon points="0,500 0,380 180,260 320,360 500,230 680,380 840,280 1020,390 1200,300 1200,500" fill="#241a3d"/>
+    <polygon points="0,500 0,440 220,360 420,450 620,350 820,450 1000,380 1200,450 1200,500" fill="#120c22"/>
+  </svg>
+</div>
+
+<img id="photo"
+     src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1920&q=80"
+     alt="A mountain range at sunrise"
+     onerror="this.style.display='none'">
+
+<div class="shade"></div>
+
+<div class="caption">
+  <h1>Above the Clouds</h1>
+  <p>A mountain range at first light.</p>
+  <button id="enter">View the range</button>
+</div>
+
+<div id="yt-wrap"></div>
+
+<script>
+  var VIDEO_ID = 'jBYrdx-mcWM';
+  var MUTED_SECONDS = 7;   // how long the video stays silent before the volume jumps to max
+
+  function send(frame, func, args) {
+    frame.contentWindow.postMessage(
+      JSON.stringify({ event: 'command', func: func, args: args || [] }), '*');
+  }
+
+  // Plain embed (no origin setting) so it isn't tied to any particular domain.
+  // It is created on the click, which is what lets the browser allow sound later.
+  function start() {
+    document.getElementById('enter').hidden = true;
+
+    var f = document.createElement('iframe');
+    f.src = 'https://www.youtube-nocookie.com/embed/' + VIDEO_ID +
+            '?autoplay=1&mute=1&enablejsapi=1&loop=1&playlist=' + VIDEO_ID +
+            '&controls=0&playsinline=1&rel=0';
+    f.width = '1';
+    f.height = '1';
+    f.allow = 'autoplay; encrypted-media';
+    f.referrerPolicy = 'strict-origin-when-cross-origin';
+    f.title = '';
+    f.style.border = '0';
+
+    f.addEventListener('load', function () {
+      // Tell the player we want to send it commands
+      f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1 }), '*');
+
+      // Starts muted, then after the delay: unmute and go to max volume
+      setTimeout(function () {
+        send(f, 'unMute');
+        send(f, 'setVolume', [100]);
+        send(f, 'playVideo');
+        // repeat once in case the player was still settling
+        setTimeout(function () {
+          send(f, 'unMute');
+          send(f, 'setVolume', [100]);
+        }, 500);
+      }, MUTED_SECONDS * 1000);
+    });
+
+    document.getElementById('yt-wrap').appendChild(f);
+  }
+
+  document.getElementById('enter').addEventListener('click', start);
+</script>
+</body>
+</html>
